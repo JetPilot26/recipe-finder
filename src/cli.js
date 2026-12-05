@@ -1,6 +1,6 @@
 import dotenv from "dotenv";
 import { program } from "commander";
-import { findRecipesByIngredients, getRecipeInformation, getRecipeInstructions } from "./api.js";
+import { findRecipesByIngredients, getRecipeInformation, getRecipeInstructions, VALID_DIETS, VALID_CUISINES, VALID_INTOLERANCES, VALID_TYPES } from "./api.js";
 import { formatRecipeList, formatRecipeDetail } from "./format.js";
 import { getCacheStats, clearCache } from "./cache.js";
 
@@ -20,6 +20,11 @@ program
   .option("-n, --number <number>", "Number of results (default: 5)", "5")
   .option("-d, --detail", "Show detailed recipe with instructions")
   .option("--no-cache", "Disable cache for this request")
+  .option("--diet <diet>", `Diet filter (${VALID_DIETS.join(", ")})`)
+  .option("--cuisine <cuisine>", `Cuisine filter (${VALID_CUISINES.join(", ")})`)
+  .option("--max-time <minutes>", "Maximum ready time in minutes", parseInt)
+  .option("--intolerances <intolerances...>", `Intolerances to exclude (${VALID_INTOLERANCES.join(", ")})`)
+  .option("--type <type>", `Recipe type (${VALID_TYPES.join(", ")})`)
   .action(async (options) => {
     if (!apiKey) {
       console.error("Error: SPOONACULAR_API_KEY not set in .env");
@@ -30,7 +35,12 @@ program
       const recipes = await findRecipesByIngredients(options.ingredients, {
         apiKey,
         number: parseInt(options.number),
-        useCache: options.cache
+        useCache: options.cache,
+        diet: options.diet,
+        cuisine: options.cuisine,
+        maxReadyTime: options.maxTime,
+        intolerances: options.intolerances,
+        type: options.type
       });
 
       if (options.detail && recipes.length > 0) {

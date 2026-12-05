@@ -45,6 +45,39 @@ test("findRecipesByIngredients calls API with correct params", async () => {
   }
 });
 
+test("findRecipesByIngredients passes filter params to API", async () => {
+  let capturedUrl = "";
+  const mockFetch = async (url) => {
+    capturedUrl = url;
+    return {
+      ok: true,
+      json: async () => mockRecipesResponse,
+      text: async () => JSON.stringify(mockRecipesResponse)
+    };
+  };
+  const originalFetch = global.fetch;
+  global.fetch = mockFetch;
+
+  try {
+    await findRecipesByIngredients(["chicken", "rice"], { 
+      apiKey: "test-key",
+      diet: "vegetarian",
+      cuisine: "italian",
+      maxReadyTime: 30,
+      intolerances: ["dairy", "gluten"],
+      type: "main course"
+    });
+    
+    assert.ok(capturedUrl.includes("diet=vegetarian"));
+    assert.ok(capturedUrl.includes("cuisine=italian"));
+    assert.ok(capturedUrl.includes("maxReadyTime=30"));
+    assert.ok(capturedUrl.includes("intolerances=dairy%2Cgluten"));
+    assert.ok(capturedUrl.includes("type=main+course"));
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test("findRecipesByIngredients throws on missing apiKey", async () => {
   await assert.rejects(
     findRecipesByIngredients(["chicken"], {}),
