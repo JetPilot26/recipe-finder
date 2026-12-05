@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { findRecipesByIngredients, getRecipeInformation, getRecipeInstructions } from "../src/api.js";
+import { getCached, setCache, clearCache, getCacheStats } from "../src/cache.js";
 
 const mockRecipesResponse = [
   { id: 1, title: "Recipe 1", usedIngredientCount: 2, missedIngredientCount: 1 },
@@ -84,4 +85,28 @@ test("getRecipeInstructions calls API with correct params", async () => {
   } finally {
     global.fetch = originalFetch;
   }
+});
+
+test("cache: set and get", () => {
+  clearCache();
+  setCache("test-key", { data: "test-value" });
+  const cached = getCached("test-key");
+  assert.deepEqual(cached, { data: "test-value" });
+});
+
+test("cache: clear works", () => {
+  clearCache();
+  setCache("clear-key", { data: "clear-value" });
+  clearCache();
+  const cached = getCached("clear-key");
+  assert.equal(cached, null);
+});
+
+test("cache: stats", () => {
+  clearCache();
+  setCache("stat-key", { data: "stat-value" });
+  const stats = getCacheStats();
+  assert.equal(stats.total, 1);
+  assert.equal(stats.valid, 1);
+  assert.equal(stats.expired, 0);
 });

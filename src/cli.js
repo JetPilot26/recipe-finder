@@ -2,6 +2,7 @@ import dotenv from "dotenv";
 import { program } from "commander";
 import { findRecipesByIngredients, getRecipeInformation, getRecipeInstructions } from "./api.js";
 import { formatRecipeList, formatRecipeDetail } from "./format.js";
+import { getCacheStats, clearCache } from "./cache.js";
 
 dotenv.config();
 
@@ -18,6 +19,7 @@ program
   .requiredOption("-i, --ingredients <ingredients...>", "Ingredients to search with (space-separated)")
   .option("-n, --number <number>", "Number of results (default: 5)", "5")
   .option("-d, --detail", "Show detailed recipe with instructions")
+  .option("--no-cache", "Disable cache for this request")
   .action(async (options) => {
     if (!apiKey) {
       console.error("Error: SPOONACULAR_API_KEY not set in .env");
@@ -27,14 +29,15 @@ program
     try {
       const recipes = await findRecipesByIngredients(options.ingredients, {
         apiKey,
-        number: parseInt(options.number)
+        number: parseInt(options.number),
+        useCache: options.cache
       });
 
       if (options.detail && recipes.length > 0) {
         for (const recipe of recipes) {
           const [detail, instructions] = await Promise.all([
-            getRecipeInformation(recipe.id, { apiKey }),
-            getRecipeInstructions(recipe.id, { apiKey })
+            getRecipeInformation(recipe.id, { apiKey, useCache: options.cache }),
+            getRecipeInstructions(recipe.id, { apiKey, useCache: options.cache })
           ]);
           console.log(formatRecipeDetail(detail, instructions));
           console.log("\n" + "=".repeat(60) + "\n");
@@ -51,7 +54,8 @@ program
 program
   .command("detail <id>")
   .description("Get full recipe details by ID")
-  .action(async (id) => {
+  .option("--no-cache", "Disable cache for this request")
+  .action(async (id, options) => {
     if (!apiKey) {
       console.error("Error: SPOONACULAR_API_KEY not set in .env");
       process.exit(1);
@@ -59,14 +63,30 @@ program
 
     try {
       const [detail, instructions] = await Promise.all([
-        getRecipeInformation(id, { apiKey }),
-        getRecipeInstructions(id, { apiKey })
+        getRecipeInformation(id, { apiKey, useCache: options.cache }),
+        getRecipeInstructions(id, { apiKey, useCache: options.cache })
       ]);
       console.log(formatRecipeDetail(detail, instructions));
     } catch (error) {
       console.error("Error:", error.message);
       process.exit(1);
     }
+  });
+
+program
+  .command("cache")
+  .description("Manage cache")
+  .action(() => {
+    const stats = getCacheStats();
+    console.log(`Cache entries: ${stats.total} (valid: ${stats.valid}, expired: ${stats.expired})`);
+  });
+
+program
+  .command("cache:clear")
+  .description("Clear all cached data")
+  .action(() => {
+    clearCache();
+    console.log("Cache cleared.");
   });
 
 program.parse();

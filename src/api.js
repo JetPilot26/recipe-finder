@@ -1,48 +1,75 @@
+import { getCached, setCache } from "./cache.js";
+
 const BASE_URL = "https://api.spoonacular.com";
 
-export async function findRecipesByIngredients(ingredients, { apiKey, number = 5, ranking = 2, ignorePantry = true } = {}) {
+function cacheKey(prefix, params) {
+  return `${prefix}:${JSON.stringify(params)}`;
+}
+
+export async function findRecipesByIngredients(ingredients, { apiKey, number = 5, ranking = 2, ignorePantry = true, useCache = true, ttlMs } = {}) {
   if (!apiKey) throw new Error("SPOONACULAR_API_KEY is required");
   if (!ingredients?.length) throw new Error("At least one ingredient is required");
 
-  const params = new URLSearchParams({
-    ingredients: ingredients.join(","),
-    number: String(number),
-    ranking: String(ranking),
-    ignorePantry: String(ignorePantry),
-    apiKey
-  });
+  const params = { ingredients: ingredients.join(","), number, ranking, ignorePantry };
+  const key = cacheKey("search", params);
 
-  const response = await fetch(`${BASE_URL}/recipes/findByIngredients?${params}`);
+  if (useCache) {
+    const cached = getCached(key, ttlMs);
+    if (cached) return cached;
+  }
+
+  const searchParams = new URLSearchParams({ ...params, apiKey });
+  const response = await fetch(`${BASE_URL}/recipes/findByIngredients?${searchParams}`);
   if (!response.ok) {
     const error = await response.text();
     throw new Error(`Spoonacular API error: ${response.status} ${error}`);
   }
-  return response.json();
+  const data = await response.json();
+
+  if (useCache) setCache(key, data);
+  return data;
 }
 
-export async function getRecipeInformation(id, { apiKey, includeNutrition = true } = {}) {
+export async function getRecipeInformation(id, { apiKey, includeNutrition = true, useCache = true, ttlMs } = {}) {
   if (!apiKey) throw new Error("SPOONACULAR_API_KEY is required");
 
-  const params = new URLSearchParams({
-    includeNutrition: String(includeNutrition),
-    apiKey
-  });
+  const params = { includeNutrition };
+  const key = cacheKey(`detail:${id}`, params);
 
-  const response = await fetch(`${BASE_URL}/recipes/${id}/information?${params}`);
+  if (useCache) {
+    const cached = getCached(key, ttlMs);
+    if (cached) return cached;
+  }
+
+  const searchParams = new URLSearchParams({ includeNutrition: String(includeNutrition), apiKey });
+  const response = await fetch(`${BASE_URL}/recipes/${id}/information?${searchParams}`);
   if (!response.ok) {
     const error = await response.text();
     throw new Error(`Spoonacular API error: ${response.status} ${error}`);
   }
-  return response.json();
+  const data = await response.json();
+
+  if (useCache) setCache(key, data);
+  return data;
 }
 
-export async function getRecipeInstructions(id, { apiKey } = {}) {
+export async function getRecipeInstructions(id, { apiKey, useCache = true, ttlMs } = {}) {
   if (!apiKey) throw new Error("SPOONACULAR_API_KEY is required");
+
+  const key = cacheKey(`instructions:${id}`, {});
+
+  if (useCache) {
+    const cached = getCached(key, ttlMs);
+    if (cached) return cached;
+  }
 
   const response = await fetch(`${BASE_URL}/recipes/${id}/analyzedInstructions?apiKey=${apiKey}`);
   if (!response.ok) {
     const error = await response.text();
     throw new Error(`Spoonacular API error: ${response.status} ${error}`);
   }
-  return response.json();
+  const data = await response.json();
+
+  if (useCache) setCache(key, data);
+  return data;
 }
